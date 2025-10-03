@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spending Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f4f4f4; }
+        h1 { text-align: center; color: #333; }
+        form { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        input, select, button { margin: 5px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #007bff; color: white; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .delete-btn { background: #dc3545; padding: 5px 10px; font-size: 12px; }
+        .delete-btn:hover { background: #c82333; }
+        .clear-btn { background: #ffc107; color: #333; margin-left: 10px; }
+        .clear-btn:hover { background: #e0a800; }
+        table { width: 100%; background: white; border-collapse: collapse; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f8f9fa; font-weight: bold; }
+        .total { font-weight: bold; background: #e9ecef; }
+        .export-btn { background: #28a745; margin-top: 10px; }
+        .export-btn:hover { background: #218838; }
+        .controls { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h1>💰 Spending Tracker</h1>
+    <p style="text-align: center; color: #666;">All your data is saved forever in your browser. Add, view, and manage entries below!</p>
+    
+    <form id="spendingForm">
+        <input type="date" id="date" required>
+        <select id="category" required>
+            <option value="">Select Category</option>
+            <option value="Food">Food</option>
+            <option value="Transport">Transport</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Bills">Bills</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Other">Other</option>
+        </select>
+        <input type="text" id="description" placeholder="Description" required>
+        <input type="number" id="amount" placeholder="Amount ($)" step="0.01" required>
+        <button type="submit">Add Entry</button>
+    </form>
+    
+    <div class="controls">
+        <button class="export-btn" onclick="exportToCSV()">Export to CSV (for Excel)</button>
+        <button class="clear-btn" onclick="clearAllData()">Clear All Data</button>
+    </div>
+    
+    <table id="spendingTable">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Amount ($)</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <!-- Entries will appear here -->
+        </tbody>
+        <tfoot>
+            <tr class="total">
+                <td colspan="4"><strong>Total:</strong></td>
+                <td id="totalAmount"><strong>$0.00</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <script>
+        let entries = JSON.parse(localStorage.getItem('spendingEntries')) || [];
+
+        // Set default date to today
+        document.addEventListener('DOMContentLoaded', function() {
+            const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+            document.getElementById('date').value = today;
+            renderTable();
+        });
+
+        function saveEntries() {
+            localStorage.setItem('spendingEntries', JSON.stringify(entries));
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            let total = 0;
+
+            entries.forEach((entry, index) => {
+                const row = tbody.insertRow();
+                row.insertCell(0).textContent = entry.date;
+                row.insertCell(1).textContent = entry.category;
+                row.insertCell(2).textContent = entry.description;
+                const amountCell = row.insertCell(3);
+                amountCell.textContent = `$${parseFloat(entry.amount).toFixed(2)}`;
+                total += parseFloat(entry.amount);
+
+                // Add delete button
+                const actionsCell = row.insertCell(4);
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.onclick = () => deleteEntry(index);
+                actionsCell.appendChild(deleteBtn);
+            });
+
+            document.getElementById('totalAmount').textContent = `$${total.toFixed(2)}`;
+        }
+
+        function deleteEntry(index) {
+            if (confirm('Are you sure you want to delete this entry?')) {
+                entries.splice(index, 1);
+                saveEntries();
+                renderTable();
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('Are you sure you want to delete ALL entries forever? This cannot be undone!')) {
+                entries = [];
+                saveEntries();
+                renderTable();
+                alert('All data cleared. Start fresh!');
+            }
+        }
+
+        document.getElementById('spendingForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const date = document.getElementById('date').value;
+            const category = document.getElementById('category').value;
+            const description = document.getElementById('description').value;
+            const amount = document.getElementById('amount').value;
+
+            entries.push({ date, category, description, amount });
+            saveEntries();
+            renderTable();
+
+            // Clear form (keep date as today)
+            document.getElementById('date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('category').value = '';
+            document.getElementById('description').value = '';
+            document.getElementById('amount').value = '';
+        });
+
+        function exportToCSV() {
+            if (entries.length === 0) {
+                alert('No entries to export!');
+                return;
+            }
+            let csv = 'Date,Category,Description,Amount\n';
+            entries.forEach(entry => {
+                csv += `${entry.date},${entry.category},"${entry.description.replace(/"/g, '""')}",${entry.amount}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'spending.csv';
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
